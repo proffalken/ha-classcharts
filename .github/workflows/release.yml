@@ -12,7 +12,7 @@ jobs:
     permissions:
       contents: write
     outputs:
-      new_tag: ${{ steps.compute_tag.outputs.new_tag }}
+      new_tag: ${{ steps.release_tag.outputs.new_tag }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -48,10 +48,23 @@ jobs:
           DRY_RUN: true
           INITIAL_VERSION: ${{ steps.current_version.outputs.version }}
 
-      - name: Sync manifest.json and pyproject.toml version
-        if: steps.compute_tag.outputs.new_tag != ''
+      # For "#none" the action outputs the existing tag rather than nothing.
+      # Only pass on a tag that doesn't exist yet, so the steps below and
+      # the release job are skipped when there is nothing to release.
+      - name: Check the tag is new
+        id: release_tag
+        env:
+          COMPUTED_TAG: ${{ steps.compute_tag.outputs.new_tag }}
         run: |
-          VERSION="${{ steps.compute_tag.outputs.new_tag }}"
+          if [ -n "$COMPUTED_TAG" ] && git rev-parse -q --verify "refs/tags/$COMPUTED_TAG" >/dev/null; then
+            COMPUTED_TAG=""
+          fi
+          echo "new_tag=$COMPUTED_TAG" >> "$GITHUB_OUTPUT"
+
+      - name: Sync manifest.json and pyproject.toml version
+        if: steps.release_tag.outputs.new_tag != ''
+        run: |
+          VERSION="${{ steps.release_tag.outputs.new_tag }}"
           VERSION="${VERSION#v}"
           python3 - "$VERSION" <<'PYEOF'
           import json
@@ -79,19 +92,19 @@ jobs:
           PYEOF
 
       - name: Commit version bump
-        if: steps.compute_tag.outputs.new_tag != ''
+        if: steps.release_tag.outputs.new_tag != ''
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
           git add custom_components/classcharts/manifest.json pyproject.toml
-          git commit -m "chore: bump version to ${{ steps.compute_tag.outputs.new_tag }}"
+          git commit -m "chore: bump version to ${{ steps.release_tag.outputs.new_tag }}"
           git push origin HEAD:main
 
       - name: Create and push tag
-        if: steps.compute_tag.outputs.new_tag != ''
+        if: steps.release_tag.outputs.new_tag != ''
         run: |
-          git tag ${{ steps.compute_tag.outputs.new_tag }}
-          git push origin ${{ steps.compute_tag.outputs.new_tag }}
+          git tag ${{ steps.release_tag.outputs.new_tag }}
+          git push origin ${{ steps.release_tag.outputs.new_tag }}
 
   release:
     needs: tag
@@ -102,7 +115,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Create GitHub Release
-        uses: softprops/action-gh-release@efb35369e0ad2afab669f228072c1b0d510eae64 # v3.0.3
+        uses: softprops/action-gh-release@4b16ca36ffa01f3b44351ceb81325d21f48602d5 # v3.1.1
         with:
           tag_name: ${{ needs.tag.outputs.new_tag }}
           generate_release_notes: true
