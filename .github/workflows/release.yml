@@ -50,13 +50,19 @@ jobs:
 
       # For "#none" the action outputs the existing tag rather than nothing.
       # Only pass on a tag that doesn't exist yet, so the steps below and
-      # the release job are skipped when there is nothing to release.
+      # the release job are skipped when there is nothing to release. A tag
+      # without a release means an earlier run stopped part-way, so fail.
       - name: Check the tag is new
         id: release_tag
         env:
           COMPUTED_TAG: ${{ steps.compute_tag.outputs.new_tag }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           if [ -n "$COMPUTED_TAG" ] && git rev-parse -q --verify "refs/tags/$COMPUTED_TAG" >/dev/null; then
+            if ! gh release view "$COMPUTED_TAG" >/dev/null; then
+              echo "::error::Tag $COMPUTED_TAG exists but its GitHub release could not be found."
+              exit 1
+            fi
             COMPUTED_TAG=""
           fi
           echo "new_tag=$COMPUTED_TAG" >> "$GITHUB_OUTPUT"
