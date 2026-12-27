@@ -2,17 +2,16 @@
 name = "ha-classcharts"
 version = "1.2.5"
 description = "Unofficial ClassCharts (Parent) integration for Home Assistant"
-requires-python = ">=3.13"
+requires-python = ">=3.14.2"
 dependencies = []
 
 [project.optional-dependencies]
 test = [
-    "pytest>=8.3",
-    "pytest-asyncio>=0.24",
-    # HA 2026.7+ requires Python >=3.14.2; CI runs on that combination.
-    # Locally this floor resolves to the newest homeassistant release
-    # compatible with whatever Python is available.
-    "homeassistant>=2026.2",
+    "pytest>=9.2",
+    "pytest-asyncio>=1.5",
+    # Sets the requires-python floor above: HA 2026.12 needs Python >=3.14.2.
+    "homeassistant>=2026.12",
+    "pyyaml>=6.0",
 ]
 
 [build-system]
@@ -24,3 +23,4 @@ packages = ["custom_components"]
 
 [tool.pytest.ini_options]
 asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
